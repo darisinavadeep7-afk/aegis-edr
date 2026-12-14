@@ -1,0 +1,9 @@
+[project]
+name = "aegis-edr-agent"
+version = "0.2.0"
+description = "AegisEDR Cross-Platform Endpoint Monitoring Agent"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

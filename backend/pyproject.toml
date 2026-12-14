@@ -1,0 +1,11 @@
+[project]
+name = "aegis-edr-backend"
+version = "0.1.0"
+description = "AegisEDR Enterprise AI-Powered Endpoint Detection and Response Backend"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]

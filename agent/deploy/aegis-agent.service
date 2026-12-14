@@ -1,0 +1,18 @@
+[Unit]
+Description=AegisEDR Endpoint Monitoring Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/aegis-edr/venv/bin/python -m aegis_agent.cli run
+WorkingDirectory=/opt/aegis-edr
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/aegis-edr
+
+[Install]
+WantedBy=multi-user.target
