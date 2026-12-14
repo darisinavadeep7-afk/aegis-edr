@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
-    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    cors_origins: list[str] | str = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Database (defaults to local SQLite in dev if Postgres is not configured)
     database_url: str = "sqlite+aiosqlite:///./aegis_edr.db"
@@ -54,6 +54,36 @@ class Settings(BaseSettings):
     bootstrap_admin_email: str = "admin@aegisedr.example.com"
     bootstrap_admin_password: str = "AegisAdmin!2026"
     bootstrap_enabled: bool = True
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: str | list[str]) -> list[str]:
+        if isinstance(v, str):
+            raw = v.strip()
+            if raw.startswith("["):
+                import json
+
+                return json.loads(raw)
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        return v
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_async_db_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            return "postgresql+asyncpg://" + v[len("postgres://") :]
+        if v.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + v[len("postgresql://") :]
+        return v
+
+    @field_validator("sync_database_url", mode="before")
+    @classmethod
+    def normalize_sync_db_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            return "postgresql+psycopg://" + v[len("postgres://") :]
+        if v.startswith("postgresql://"):
+            return "postgresql+psycopg://" + v[len("postgresql://") :]
+        return v
 
     @field_validator("secret_key")
     @classmethod
