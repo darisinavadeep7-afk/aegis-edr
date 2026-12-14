@@ -1,10 +1,23 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+import os
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _normalize_pg_url(url: str, driver: str) -> str:
+    if url.startswith("postgres://"):
+        return f"postgresql+{driver}://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return f"postgresql+{driver}://" + url[len("postgresql://") :]
+    if url.startswith("postgresql+asyncpg://") and driver != "asyncpg":
+        return f"postgresql+{driver}://" + url[len("postgresql+asyncpg://") :]
+    if url.startswith("postgresql+psycopg://") and driver != "psycopg":
+        return f"postgresql+{driver}://" + url[len("postgresql+psycopg://") :]
+    return url
 
 
 class Settings(BaseSettings):
@@ -32,7 +45,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
-    cors_origins: list[str] | str = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Database (defaults to local SQLite in dev if Postgres is not configured)
     database_url: str = "sqlite+aiosqlite:///./aegis_edr.db"
@@ -57,33 +70,20 @@ class Settings(BaseSettings):
 
     @field_validator("cors_origins", mode="before")
     @classmethod
-    def parse_cors_origins(cls, v: str | list[str]) -> list[str]:
-        if isinstance(v, str):
-            raw = v.strip()
-            if raw.startswith("["):
-                import json
-
-                return json.loads(raw)
-            return [item.strip() for item in raw.split(",") if item.strip()]
+    def parse_cors_origins(cls, v):
+        if isinstance(v, str) and not v.strip().startswith("["):
+            return [item.strip() for item in v.split(",") if item.strip()]
         return v
 
-    @field_validator("database_url", mode="before")
-    @classmethod
-    def normalize_async_db_url(cls, v: str) -> str:
-        if v.startswith("postgres://"):
-            return "postgresql+asyncpg://" + v[len("postgres://") :]
-        if v.startswith("postgresql://"):
-            return "postgresql+asyncpg://" + v[len("postgresql://") :]
-        return v
-
-    @field_validator("sync_database_url", mode="before")
-    @classmethod
-    def normalize_sync_db_url(cls, v: str) -> str:
-        if v.startswith("postgres://"):
-            return "postgresql+psycopg://" + v[len("postgres://") :]
-        if v.startswith("postgresql://"):
-            return "postgresql+psycopg://" + v[len("postgresql://") :]
-        return v
+    @model_validator(mode="after")
+    def normalize_database_urls(self) -> "Settings":
+        raw_env_db = os.environ.get("DATABASE_URL")
+        if self.database_url.startswith("sqlite") and raw_env_db:
+            self.database_url = raw_env_db
+        if self.database_url.startswith(("postgres://", "postgresql://", "postgresql+")):
+            self.database_url = _normalize_pg_url(self.database_url, "asyncpg")
+            self.sync_database_url = _normalize_pg_url(self.database_url, "psycopg")
+        return self
 
     @field_validator("secret_key")
     @classmethod

@@ -13,6 +13,8 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY --chown=aegis:aegis . .
+RUN mkdir -p /app/model_artifacts /app/generated_reports && \
+    chown -R aegis:aegis /app/model_artifacts /app/generated_reports
 
 USER aegis
 
